@@ -1,10 +1,93 @@
 const API_BASE = (window.INAM_API_BASE || "").replace(/\/$/, "");
+const SUPABASE_URL = window.INAM_SUPABASE_URL;
+const SUPABASE_KEY = window.INAM_SUPABASE_PUBLISHABLE_KEY;
 const form = document.getElementById("scan-form");
 const fileInput = document.getElementById("file");
 const fileName = document.getElementById("file-name");
 const statusBox = document.getElementById("status");
 const report = document.getElementById("report");
+const authStatus = document.getElementById("auth-status");
+const authForms = document.getElementById("auth-forms");
+const authUser = document.getElementById("auth-user");
+const authState = document.getElementById("auth-state");
 let latestReport = null;
+let supabaseClient = null;
+let currentSession = null;
+
+if (window.supabase?.createClient && SUPABASE_URL && SUPABASE_KEY && !SUPABASE_KEY.startsWith("YOUR_")) {
+  supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+  supabaseClient.auth.onAuthStateChange((_event, session) => {
+    currentSession = session;
+    updateAuthUI(session);
+  });
+  supabaseClient.auth.getSession().then(({ data }) => {
+    currentSession = data.session;
+    updateAuthUI(currentSession);
+  });
+} else {
+  authStatus.textContent = "Supabase அமைப்பு கிடைக்கவில்லை. API URL மற்றும் Publishable Key-ஐச் சரிபார்க்கவும்.";
+}
+
+function updateAuthUI(session) {
+  const signedIn = Boolean(session?.user);
+  authForms.classList.toggle("hidden", signedIn);
+  authUser.classList.toggle("hidden", !signedIn);
+  authState.textContent = signedIn ? "உள்நுழைந்துள்ளார்" : "உள்நுழையவில்லை";
+  document.getElementById("auth-message").textContent = signedIn
+    ? "உள்நுழைந்த மின்னஞ்சல்: " + session.user.email
+    : "";
+  form.querySelector('button[type="submit"]').disabled = !signedIn;
+  if (!signedIn) statusBox.textContent = "ஆய்வைத் தொடங்க முதலில் உள்நுழையவும்.";
+}
+
+async function authAction(action) {
+  if (!supabaseClient) {
+    authStatus.textContent = "Supabase இணைப்பு அமைக்கப்படவில்லை.";
+    return;
+  }
+  const email = document.getElementById("auth-email").value.trim();
+  const password = document.getElementById("auth-password").value;
+  authStatus.textContent = "செயல்படுத்தப்படுகிறது...";
+  try {
+    let result;
+    if (action === "signup") {
+      if (!email || password.length < 8) throw new Error("சரியான மின்னஞ்சலும் குறைந்தது 8 எழுத்துகள் கொண்ட கடவுச்சொல்லும் தேவை.");
+      result = await supabaseClient.auth.signUp({
+        email, password,
+        options: { emailRedirectTo: window.location.origin + window.location.pathname }
+      });
+      if (result.error) throw result.error;
+      authStatus.textContent = result.data.session
+        ? "கணக்கு உருவாக்கப்பட்டது. நீங்கள் உள்நுழைந்துள்ளீர்கள்."
+        : "கணக்கு உருவாக்கப்பட்டது. மின்னஞ்சலுக்கு வந்துள்ள உறுதிப்படுத்தல் இணைப்பைக் கிளிக் செய்யுங்கள்.";
+    } else if (action === "login") {
+      result = await supabaseClient.auth.signInWithPassword({ email, password });
+      if (result.error) throw result.error;
+      currentSession = result.data.session;
+      updateAuthUI(currentSession);
+      authStatus.textContent = "வெற்றிகரமாக உள்நுழைந்துள்ளீர்கள்.";
+    } else if (action === "reset") {
+      if (!email) throw new Error("முதலில் உங்கள் மின்னஞ்சல் முகவரியை உள்ளிடுங்கள்.");
+      result = await supabaseClient.auth.resetPasswordForEmail(email, {
+        redirectTo: window.location.origin + window.location.pathname
+      });
+      if (result.error) throw result.error;
+      authStatus.textContent = "கடவுச்சொல் மாற்ற இணைப்பு உங்கள் மின்னஞ்சலுக்கு அனுப்பப்பட்டுள்ளது.";
+    }
+  } catch (error) {
+    authStatus.textContent = "பிழை: " + (error.message || "செயல்பாட்டை முடிக்க முடியவில்லை.");
+  }
+}
+
+document.getElementById("signup-button").addEventListener("click", () => authAction("signup"));
+document.getElementById("login-button").addEventListener("click", () => authAction("login"));
+document.getElementById("reset-button").addEventListener("click", () => authAction("reset"));
+document.getElementById("logout-button").addEventListener("click", async () => {
+  if (!supabaseClient) return;
+  const { error } = await supabaseClient.auth.signOut();
+  if (error) authStatus.textContent = "வெளியேற முடியவில்லை: " + error.message;
+  else authStatus.textContent = "வெளியேறிவிட்டீர்கள்.";
+});
 
 fileInput.addEventListener("change", () => {
   fileName.textContent = fileInput.files[0]?.name || "கோப்பு எதுவும் தேர்ந்தெடுக்கப்படவில்லை";
@@ -12,6 +95,10 @@ fileInput.addEventListener("change", () => {
 
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
+  if (!currentSession) {
+    statusBox.textContent = "ஆய்வைத் தொடங்க முதலில் உள்நுழையவும்.";
+    return;
+  }
   if (!fileInput.files.length) {
     statusBox.textContent = "முதலில் PDF, DOCX அல்லது TXT கோப்பைத் தேர்ந்தெடுக்கவும்.";
     return;
@@ -21,8 +108,12 @@ form.addEventListener("submit", async (event) => {
   statusBox.textContent = "ஆவணம் வாசிக்கப்பட்டு ஒப்பீடு செய்யப்படுகிறது...";
   report.classList.add("hidden");
   try {
+    const { data: sessionData } = await supabaseClient.auth.getSession();
+    const accessToken = sessionData.session?.access_token;
+    if (!accessToken) throw new Error("உங்கள் உள்நுழைவு காலாவதியாகியுள்ளது. மீண்டும் உள்நுழையவும்.");
     const response = await fetch(API_BASE + "/api/scan", {
       method: "POST",
+      headers: { Authorization: "Bearer " + accessToken },
       body: new FormData(form)
     });
     const data = await response.json();
@@ -35,7 +126,7 @@ form.addEventListener("submit", async (event) => {
   } catch (error) {
     statusBox.textContent = "ஆய்வில் பிழை: " + error.message;
   } finally {
-    button.disabled = false;
+    button.disabled = !currentSession;
   }
 });
 
