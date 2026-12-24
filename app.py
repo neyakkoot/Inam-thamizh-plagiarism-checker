@@ -19,6 +19,7 @@ from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.requests import Request
+from bs4 import BeautifulSoup
 
 BASE = Path(__file__).resolve().parent
 MAX_UPLOAD_MB = int(os.getenv("MAX_UPLOAD_MB", "50"))
@@ -28,6 +29,7 @@ SUPABASE_URL = os.getenv("SUPABASE_URL", "").rstrip("/")
 SUPABASE_PUBLISHABLE_KEY = os.getenv("SUPABASE_PUBLISHABLE_KEY", "")
 MAX_SEARCH_SENTENCES_PER_PAGE = 5
 MAX_SEARCH_RESULTS_PER_SENTENCE = 5
+MAX_SOURCE_PAGES_TO_FETCH = 12
 ALLOWED = {".pdf", ".docx", ".txt"}
 
 app = FastAPI(title="Inam – Tamil Plagiarism & Source Verification", version="0.1.0")
@@ -218,6 +220,7 @@ async def search_searxng(query: str) -> list[dict[str, str]]:
 
 
 async def search_document_units(units: list[dict[str, Any]]) -> dict[str, Any]:
+    """Search selected sentences and retain the returned public source URLs."""
     page_searches = []
     total_queries = 0
     for unit in units:
@@ -238,6 +241,74 @@ async def search_document_units(units: list[dict[str, Any]]) -> dict[str, Any]:
         "search_queries_count": total_queries,
         "max_sentences_per_page": MAX_SEARCH_SENTENCES_PER_PAGE,
         "page_search_results": page_searches,
+    }
+
+
+async def compare_with_web_sources(units: list[dict[str, Any]], web_search: dict[str, Any]) -> dict[str, Any]:
+    """Fetch a bounded set of search-result pages and compare their text with the upload."""
+    unique_sources: dict[str, dict[str, str]] = {}
+    for page in web_search.get("page_search_results", []):
+        for search in page.get("searches", []):
+            for item in search.get("results", []):
+                url = item.get("url", "")
+                if url and url not in unique_sources and len(unique_sources) < MAX_SOURCE_PAGES_TO_FETCH:
+                    unique_sources[url] = {
+                        "title": item.get("title", "") or url,
+                        "url": url,
+                        "snippet": item.get("snippet", ""),
+                        "engine": item.get("engine", ""),
+                    }
+
+    references = []
+    for source in unique_sources.values():
+        page_text = await fetch_source_page(source["url"])
+        source_text = page_text or source["snippet"]
+        if source_text:
+            references.append({
+                "title": source["title"],
+                "url": source["url"],
+                "text": source_text,
+                "engine": source["engine"],
+                "content_method": "page" if page_text else "search_snippet",
+            })
+
+    comparison = compare_against_corpus(
+        units,
+        [{"title": item["title"], "url": item["url"], "text": item["text"]} for item in references],
+    )
+    evidence = []
+    for match in comparison["matches"]:
+        source = next((item for item in references if item["url"] == match["source_url"]), {})
+        evidence.append({
+            **match,
+            "source_engine": source.get("engine", ""),
+            "source_content_method": source.get("content_method", "search_snippet"),
+        })
+
+    return {
+        "external_source_count": len(unique_sources),
+        "external_sources_compared": len(references),
+        "external_sources_fetched": sum(1 for item in references if item["content_method"] == "page"),
+        "external_sources_snippet_only": sum(1 for item in references if item["content_method"] == "search_snippet"),
+        "external_match_count": len(evidence),
+        "external_exact_ngram_similarity_percent": comparison["exact_ngram_window_similarity_percent"],
+        "external_matched_ngram_windows": comparison["matched_ngram_windows"],
+        "external_total_ngram_windows": comparison["total_ngram_windows"],
+        "external_matches": evidence,
+        "external_sources": [
+            {
+                "title": item["title"],
+                "url": item["url"],
+                "engine": item["engine"],
+                "content_method": item["content_method"],
+            }
+            for item in references
+        ],
+        "external_comparison_notice": (
+            "இணையத் தேடல் முடிவுகளில் கிடைத்த பக்க உரை அல்லது தேடல் சுருக்கங்களுடன் "
+            "குறைந்தது 4 தொடர்ச்சியான சொற்கள் பொருந்தியதன் அடிப்படையிலான சுட்டீடு. "
+            "இது முழு இணையத்திற்கான plagiarism சதவீதமோ இறுதித் தீர்ப்போ அல்ல."
+        ),
     }
 
 def compare_against_corpus(units: list[dict[str, Any]], references: list[dict[str, str]], n: int = MIN_NGRAM_SIZE) -> dict[str, Any]:
@@ -314,6 +385,7 @@ async def scan_document(
     reference_text: str = Form(""),
     reference_title: str = Form("பயனர் வழங்கிய ஒப்பீட்டு உரை"),
     reference_url: str = Form(""),
+    current_user: dict[str, Any] = Depends(require_authenticated_user),
 ):
     filename = file.filename or "document.txt"
     if Path(filename).suffix.lower() not in ALLOWED:
@@ -327,17 +399,19 @@ async def scan_document(
         refs.append({"title": reference_title.strip(), "url": reference_url.strip(), "text": reference_text})
     result = compare_against_corpus(units, refs)
     web_results = await search_document_units(units)
+    external_comparison = await compare_with_web_sources(units, web_results)
     return JSONResponse({
         "report_title": "இனம் – தமிழ் கருத்து ஒற்றுமை ஆய்வறிக்கை",
         "document_name": Path(filename).name,
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "pages_or_units_analyzed": len(units),
-        "analysis_scope": "பயனர் வழங்கிய ஒப்பீட்டு உரை மட்டும்" if refs else "உள்ளடக்கப் பகுப்பாய்வு மட்டும்; வெளிப்புற மூல ஒப்பீடு இல்லை",
+        "analysis_scope": "பயனர் வழங்கிய ஒப்பீட்டு உரை மற்றும் இணையத் தேடல் முடிவுகள்" if refs else "இணையத் தேடல் முடிவுகளுடன் ஒப்பீடு; பயனர் வழங்கிய மூல உரை இல்லை",
         "external_web_search_performed": web_results["web_search_performed"],
         "similarity_score_available": bool(refs),
-        "notice": "இந்த மதிப்பு தேர்ந்தெடுக்கப்பட்ட ஒப்பீட்டு உரையுடன் உள்ள n-gram சாளர ஒற்றுமை மட்டுமே. இது இணையம் முழுவதற்குமான plagiarism percentage அல்ல; கருத்துத் திருட்டுக்கான தீர்ப்பும் அல்ல.",
+        "notice": "பயனர் வழங்கிய மூலத்திற்கான மதிப்பு தனியாகக் கணக்கிடப்படுகிறது. இணைய ஒப்பீடு தனிப் பிரிவில் காட்டப்படும்; எந்த மதிப்பும் முழு இணையத்திற்கான plagiarism சதவீதமோ கருத்துத் திருட்டுக்கான தீர்ப்போ அல்ல.",
         **result,
         **web_results,
+        **external_comparison,
     })
 
 
