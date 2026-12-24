@@ -11,7 +11,8 @@ from typing import Any
 
 import fitz
 from docx import Document
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile\nfrom fastapi.middleware.cors import CORSMiddleware
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
@@ -23,7 +24,14 @@ MIN_NGRAM_SIZE = max(4, int(os.getenv("MIN_NGRAM_SIZE", "4")))
 ALLOWED = {".pdf", ".docx", ".txt"}
 
 app = FastAPI(title="Inam – Tamil Plagiarism & Source Verification", version="0.1.0")
-app.add_middleware(\n    CORSMiddleware,\n    allow_origins=["https://neyakkoot.github.io"],\n    allow_credentials=False,\n    allow_methods=["GET", "POST", "OPTIONS"],\n    allow_headers=["Content-Type"],\n)\napp.mount("/static", StaticFiles(directory=BASE / "static"), name="static")
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["https://neyakkoot.github.io"],
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["Content-Type"],
+)
+app.mount("/static", StaticFiles(directory=BASE / "static"), name="static")
 templates = Jinja2Templates(directory=BASE / "templates")
 
 
