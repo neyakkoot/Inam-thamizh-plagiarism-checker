@@ -13,7 +13,7 @@ import httpx
 
 import fitz
 from docx import Document
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -24,6 +24,8 @@ BASE = Path(__file__).resolve().parent
 MAX_UPLOAD_MB = int(os.getenv("MAX_UPLOAD_MB", "50"))
 MIN_NGRAM_SIZE = max(4, int(os.getenv("MIN_NGRAM_SIZE", "4")))
 SEARXNG_BASE_URL = os.getenv("SEARXNG_BASE_URL", "http://localhost:8080").rstrip("/")
+SUPABASE_URL = os.getenv("SUPABASE_URL", "").rstrip("/")
+SUPABASE_PUBLISHABLE_KEY = os.getenv("SUPABASE_PUBLISHABLE_KEY", "")
 MAX_SEARCH_SENTENCES_PER_PAGE = 5
 MAX_SEARCH_RESULTS_PER_SENTENCE = 5
 ALLOWED = {".pdf", ".docx", ".txt"}
@@ -34,10 +36,39 @@ app.add_middleware(
     allow_origins=["https://neyakkoot.github.io"],
     allow_credentials=False,
     allow_methods=["GET", "POST", "OPTIONS"],
-    allow_headers=["Content-Type"],
+    allow_headers=["Content-Type", "Authorization"],
 )
 app.mount("/static", StaticFiles(directory=BASE / "static"), name="static")
+
 templates = Jinja2Templates(directory=BASE / "templates")
+
+
+async def require_authenticated_user(authorization: str | None = Header(default=None)) -> dict[str, Any]:
+    """Validate the Supabase access token with Supabase Auth."""
+    if not SUPABASE_URL or not SUPABASE_PUBLISHABLE_KEY:
+        raise HTTPException(503, "Authentication சேவை இன்னும் அமைக்கப்படவில்லை.")
+    if not authorization or not authorization.startswith("Bearer "):
+        raise HTTPException(401, "தொடர்வதற்கு முதலில் உள்நுழையவும்.")
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(10.0)) as client:
+            response = await client.get(
+                f"{SUPABASE_URL}/auth/v1/user",
+                headers={
+                    "apikey": SUPABASE_PUBLISHABLE_KEY,
+                    "Authorization": authorization,
+                },
+            )
+    except httpx.HTTPError as exc:
+        raise HTTPException(503, "Authentication சேவையை அணுக முடியவில்லை.") from exc
+    if response.status_code != 200:
+        raise HTTPException(401, "உள்நுழைவு செல்லுபடியாகவில்லை. மீண்டும் உள்நுழையவும்.")
+    try:
+        user = response.json()
+    except ValueError as exc:
+        raise HTTPException(401, "Authentication பதில் சரியாக இல்லை.") from exc
+    if not user.get("id") or not user.get("email"):
+        raise HTTPException(401, "சரிபார்க்கப்பட்ட பயனர் விவரம் கிடைக்கவில்லை.")
+    return user
 
 
 def normalize_text(text: str) -> str:
