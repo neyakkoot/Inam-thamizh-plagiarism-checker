@@ -1,4 +1,4 @@
-const form=document.getElementById("scan-form");
+const API_BASE=(window.INAM_API_BASE||"").replace(/\\/$/,"");\nconst form=document.getElementById("scan-form");
 const fileInput=document.getElementById("file");
 const fileName=document.getElementById("file-name");
 const statusBox=document.getElementById("status");
@@ -10,7 +10,7 @@ form.addEventListener("submit",async(event)=>{
  const button=form.querySelector("button[type=submit]");button.disabled=true;
  statusBox.textContent="ஆவணம் வாசிக்கப்பட்டு ஒப்பீடு செய்யப்படுகிறது...";report.classList.add("hidden");
  try{
-  const response=await fetch("/api/scan",{method:"POST",body:new FormData(form)});
+  const response=await fetch(API_BASE+"/api/scan",{method:"POST",body:new FormData(form)});
   const data=await response.json();if(!response.ok)throw new Error(data.detail||"ஆய்வை முடிக்க முடியவில்லை.");
   latestReport=data;renderReport(data);statusBox.textContent="ஆய்வு முடிந்தது. அறிக்கை கீழே உள்ளது.";
   report.classList.remove("hidden");report.scrollIntoView({behavior:"smooth",block:"start"});
