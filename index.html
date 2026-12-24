@@ -6,7 +6,7 @@
 <title>இனம் | தமிழ் கருத்து ஒற்றுமைச் சரிபார்ப்பு</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Tamil:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="static/style.css">
+<link rel="stylesheet" href="static/style.css?v=2">
 </head>
 <body>
 <header class="topbar"><a class="brand" href="/"><span class="brand-mark">இ</span><span><strong>இனம்</strong><small>தமிழ் ஆய்வுத் துணைக்கருவி</small></span></a><span class="top-note">தமிழ் • ஆய்வு • ஆதாரம்</span></header>
@@ -16,8 +16,7 @@
 <p>ஆய்வுக் கட்டுரைகளில் இடம்பெறும் சொல் தொடர்களை ஒப்பிட்டு, பொருந்தும் பகுதிகளுக்கான ஆதாரங்களை ஒழுங்குபடுத்துங்கள்.</p><div class="hero-rule">❖</div></section>
 <section class="workspace"><div class="section-heading"><div><span class="section-kicker">ஆவண ஆய்வு</span><h2>உங்கள் ஆவணத்தைத் தேர்ந்தெடுக்கவும்</h2></div><span class="step">01 / 03</span></div>
 <form id="scan-form">
-<label class="upload-zone" for="file"><span class="upload-icon">↑</span><strong>ஆவணத்தை இங்கே சேர்க்கவும்</strong><span>PDF, DOCX அல்லது TXT • அதிகபட்சம் 50 MB</span><span class="file-name" id="file-name">கோப்பு எதுவும் தேர்ந்தெடுக்கப்படவில்லை</span></label>
-<input id="file" name="file" type="file" accept=".pdf,.docx,.txt" required>
+<div class="upload-zone"><span class="upload-icon">↑</span><strong>உங்கள் ஆவணத்தைத் தேர்ந்தெடுக்கவும்</strong><span>PDF, DOCX அல்லது TXT • அதிகபட்சம் 50 MB</span><input id="file" name="file" type="file" accept=".pdf,.docx,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain" required><span class="file-name" id="file-name" aria-live="polite">கோப்பு எதுவும் தேர்ந்தெடுக்கப்படவில்லை</span></div>
 <details class="reference-box"><summary>ஒப்பிடுவதற்கான மூல உரையைச் சேர்க்கவும் <small>(விருப்பத்தேர்வு)</small></summary>
 <p>இப்போதைய பதிப்பு நீங்கள் வழங்கும் ஒப்பீட்டு உரையுடன் மட்டுமே பொருத்தத்தைச் சரிபார்க்கும். இது தானியங்கி இணையத் தேடல் அல்ல.</p>
 <label>மூலத்தின் தலைப்பு<input name="reference_title" placeholder="நூல் / கட்டுரை / இணையதளப் பெயர்"></label>
@@ -30,4 +29,4 @@
 <h3 class="subheading">பக்கவாரியான விவரம்</h3><div id="page-results" class="page-results"></div>
 <h3 class="subheading">பொருந்திய தொடர்கள் மற்றும் மூலங்கள்</h3><div id="matches" class="matches"></div><p class="caution" id="notice"></p><button class="secondary-button" id="download-json" type="button">JSON அறிக்கையைப் பதிவிறக்குக</button></section>
 </main><footer><span>இனம்</span> • தமிழ் அறிவுப் பண்பாட்டிற்கான திறந்த மூல முயற்சி</footer>
-<script src="static/api-config.js"></script><script src="static/script.js"></script></body></html>
+<script src="static/api-config.js?v=2"></script><script src="static/script.js?v=2"></script></body></html>
