@@ -111,6 +111,56 @@ def select_search_sentences(text: str, limit: int = MAX_SEARCH_SENTENCES_PER_PAG
     return [sentence for _, sentence in candidates if sentence in chosen_texts]
 
 
+async def fetch_source_page(url: str) -> str:
+    """Safely fetch readable text from a public HTML webpage."""
+
+    import asyncio
+    import ipaddress
+    import socket
+    from urllib.parse import urlparse
+
+    parsed = urlparse(url)
+    if parsed.scheme not in {"http", "https"} or not parsed.hostname:
+        return ""
+
+    host = parsed.hostname
+    try:
+        addresses = await asyncio.to_thread(socket.getaddrinfo, host, None)
+        resolved_ips = {ipaddress.ip_address(item[4][0]) for item in addresses}
+        if not resolved_ips or any(not ip.is_global for ip in resolved_ips):
+            return ""
+    except (OSError, ValueError):
+        return ""
+
+    try:
+        async with httpx.AsyncClient(
+            timeout=httpx.Timeout(12.0),
+            follow_redirects=False,
+            headers={"User-Agent": "InamTamilResearchBot/1.0"},
+        ) as client:
+            response = await client.get(url)
+            if response.status_code != 200:
+                return ""
+
+            content_type = response.headers.get("content-type", "").lower()
+            if "text/html" not in content_type:
+                return ""
+            if len(response.content) > 1_000_000:
+                return ""
+
+            soup = BeautifulSoup(response.text, "html.parser")
+            for tag in soup([
+                "script", "style", "nav", "footer", "header",
+                "aside", "form", "noscript",
+            ]):
+                tag.decompose()
+
+            return normalize_text(soup.get_text(" ", strip=True))[:200000]
+
+    except (httpx.HTTPError, ValueError):
+        return ""
+
+
 async def search_searxng(query: str) -> list[dict[str, str]]:
     """Search the configured SearXNG instance and return a small safe result set."""
     endpoint = f"{SEARXNG_BASE_URL}/search"
