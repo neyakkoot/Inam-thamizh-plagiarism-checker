@@ -424,6 +424,6 @@ async def scan_document(
 async def about():
     return {
         "name": "Inam – Tamil Plagiarism & Source Verification",
-        "available": ["PDF/DOCX/TXT extraction", "Tamil Unicode normalization", "4+ word exact phrase comparison", "page/unit evidence"],
-        "planned": ["Internet-wide search", "semantic similarity", "OCR", "PDF report export"],
+        "available": ["PDF/DOCX/TXT extraction", "Tamil Unicode normalization", "4+ word exact phrase comparison", "SearXNG web search", "external source text comparison", "page/unit evidence"],
+        "planned": ["semantic similarity", "OCR", "PDF report export"],
     }
