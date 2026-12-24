@@ -4,6 +4,8 @@
 
 Tamil-first research assistance for finding textual overlap and candidate source references in Tamil documents.
 
+https://neyakkoot.github.io/Inam-thamizh-plagiarism-checker/?file=STP+in+ARHEI+Assignment+Title+Sheet_Tamil.pdf&reference_title=&reference_url=&reference_text=
+
 > Similarity is not proof of plagiarism. Quotations, references, common phrases, and coincidental wording require human review. This report is an evidence aid, not an academic misconduct verdict.
 
 ## MVP features
