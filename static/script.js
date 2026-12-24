@@ -41,8 +41,9 @@ form.addEventListener("submit", async (event) => {
 
 function renderReport(data) {
   const score = Number(data.exact_ngram_window_similarity_percent || 0);
-  document.getElementById("score").textContent = score.toFixed(2) + "%";
-  document.getElementById("meter-fill").style.width = Math.min(100, score) + "%";
+  const hasComparison = Boolean(data.similarity_score_available);
+  document.getElementById("score").textContent = hasComparison ? score.toFixed(2) + "%" : "கணக்கிடப்படவில்லை";
+  document.getElementById("meter-fill").style.width = hasComparison ? Math.min(100, score) + "%" : "0%";
   document.getElementById("scope").textContent = data.analysis_scope;
   document.getElementById("page-count").textContent = data.pages_or_units_analyzed;
   document.getElementById("token-count").textContent = data.total_tokens;
