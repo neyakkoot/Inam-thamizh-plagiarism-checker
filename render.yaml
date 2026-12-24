@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: inam-tamil-plagiarism-api
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: MAX_UPLOAD_MB
+        value: 50
+      - key: MIN_NGRAM_SIZE
+        value: 4
