@@ -28,8 +28,9 @@ SEARXNG_BASE_URL = os.getenv("SEARXNG_BASE_URL", "http://localhost:8080").rstrip
 SUPABASE_URL = os.getenv("SUPABASE_URL", "").rstrip("/")
 SUPABASE_PUBLISHABLE_KEY = os.getenv("SUPABASE_PUBLISHABLE_KEY", "")
 MAX_SEARCH_SENTENCES_PER_PAGE = 5
+MAX_SEARCH_QUERIES_PER_DOCUMENT = 12
 MAX_SEARCH_RESULTS_PER_SENTENCE = 5
-MAX_SOURCE_PAGES_TO_FETCH = 12
+MAX_SOURCE_PAGES_TO_FETCH = 8
 ALLOWED = {".pdf", ".docx", ".txt"}
 
 app = FastAPI(title="Inam – Tamil Plagiarism & Source Verification", version="0.1.0")
@@ -127,7 +128,7 @@ def ngrams(tokens: list[str], size: int) -> Counter:
 def select_search_sentences(text: str, limit: int = MAX_SEARCH_SENTENCES_PER_PAGE) -> list[str]:
     """Choose up to five substantial sentences from one page/unit."""
     cleaned = normalize_text(text)
-    parts = re.split(r"(?<=[.!?।])\\s+|(?<=…)\\s+", cleaned)
+    parts = re.split(r"(?<=[.!?।])\s+|(?<=…)\s+", cleaned)
     candidates = []
     seen = set()
     for part in parts:
@@ -224,7 +225,8 @@ async def search_document_units(units: list[dict[str, Any]]) -> dict[str, Any]:
     page_searches = []
     total_queries = 0
     for unit in units:
-        sentences = select_search_sentences(unit["text"])
+        remaining = MAX_SEARCH_QUERIES_PER_DOCUMENT - total_queries
+        sentences = select_search_sentences(unit["text"])[:max(0, remaining)]
         sentence_results = []
         for sentence in sentences:
             results = await search_searxng(sentence)
@@ -235,6 +237,9 @@ async def search_document_units(units: list[dict[str, Any]]) -> dict[str, Any]:
             "sentences_searched": len(sentences),
             "searches": sentence_results,
         })
+        if total_queries >= MAX_SEARCH_QUERIES_PER_DOCUMENT:
+            # Keep page-level output for remaining pages, but do not exceed the request budget.
+            continue
     return {
         "web_search_provider": "SearXNG",
         "web_search_performed": total_queries > 0,
