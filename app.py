@@ -178,6 +178,7 @@ async def scan_document(
         "pages_or_units_analyzed": len(units),
         "analysis_scope": "பயனர் வழங்கிய ஒப்பீட்டு உரை மட்டும்" if refs else "உள்ளடக்கப் பகுப்பாய்வு மட்டும்; வெளிப்புற மூல ஒப்பீடு இல்லை",
         "external_web_search_performed": False,
+        "similarity_score_available": bool(refs),
         "notice": "இந்த மதிப்பு தேர்ந்தெடுக்கப்பட்ட ஒப்பீட்டு உரையுடன் உள்ள n-gram சாளர ஒற்றுமை மட்டுமே. இது இணையம் முழுவதற்குமான plagiarism percentage அல்ல; கருத்துத் திருட்டுக்கான தீர்ப்பும் அல்ல.",
         **result,
     })
