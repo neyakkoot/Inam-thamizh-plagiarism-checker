@@ -9,6 +9,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+import httpx
+
 import fitz
 from docx import Document
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
@@ -21,6 +23,9 @@ from starlette.requests import Request
 BASE = Path(__file__).resolve().parent
 MAX_UPLOAD_MB = int(os.getenv("MAX_UPLOAD_MB", "50"))
 MIN_NGRAM_SIZE = max(4, int(os.getenv("MIN_NGRAM_SIZE", "4")))
+SEARXNG_BASE_URL = os.getenv("SEARXNG_BASE_URL", "http://localhost:8080").rstrip("/")
+MAX_SEARCH_SENTENCES_PER_PAGE = 5
+MAX_SEARCH_RESULTS_PER_SENTENCE = 5
 ALLOWED = {".pdf", ".docx", ".txt"}
 
 app = FastAPI(title="Inam – Tamil Plagiarism & Source Verification", version="0.1.0")
@@ -84,6 +89,75 @@ def ngrams(tokens: list[str], size: int) -> Counter:
         return Counter()
     return Counter(tuple(tokens[i:i + size]) for i in range(len(tokens) - size + 1))
 
+
+
+def select_search_sentences(text: str, limit: int = MAX_SEARCH_SENTENCES_PER_PAGE) -> list[str]:
+    """Choose up to five substantial sentences from one page/unit."""
+    cleaned = normalize_text(text)
+    parts = re.split(r"(?<=[.!?।])\\s+|(?<=…)\\s+", cleaned)
+    candidates = []
+    seen = set()
+    for part in parts:
+        sentence = part.strip(" \\t-–—")
+        tokens = tokenize(sentence)
+        key = sentence.casefold()
+        if len(tokens) < 7 or key in seen:
+            continue
+        seen.add(key)
+        candidates.append((len(tokens), sentence))
+    # Prefer informative sentences, then restore their original order.
+    chosen = sorted(candidates, key=lambda item: item[0], reverse=True)[:limit]
+    chosen_texts = {sentence for _, sentence in chosen}
+    return [sentence for _, sentence in candidates if sentence in chosen_texts]
+
+
+async def search_searxng(query: str) -> list[dict[str, str]]:
+    """Search the configured SearXNG instance and return a small safe result set."""
+    endpoint = f"{SEARXNG_BASE_URL}/search"
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(15.0), follow_redirects=False) as client:
+            response = await client.get(endpoint, params={"q": query, "format": "json", "language": "ta"})
+            response.raise_for_status()
+            payload = response.json()
+    except (httpx.HTTPError, ValueError) as exc:
+        raise HTTPException(502, f"SearXNG தேடல் சேவையை அணுக முடியவில்லை: {type(exc).__name__}") from exc
+
+    results = []
+    for item in payload.get("results", [])[:MAX_SEARCH_RESULTS_PER_SENTENCE]:
+        url = str(item.get("url", "")).strip()
+        if not url.startswith(("https://", "http://")):
+            continue
+        results.append({
+            "title": normalize_text(str(item.get("title", "")))[:300],
+            "url": url[:2000],
+            "snippet": normalize_text(str(item.get("content", "")))[:1200],
+            "engine": normalize_text(str(item.get("engine", "")))[:100],
+        })
+    return results
+
+
+async def search_document_units(units: list[dict[str, Any]]) -> dict[str, Any]:
+    page_searches = []
+    total_queries = 0
+    for unit in units:
+        sentences = select_search_sentences(unit["text"])
+        sentence_results = []
+        for sentence in sentences:
+            results = await search_searxng(sentence)
+            total_queries += 1
+            sentence_results.append({"query": sentence, "results": results})
+        page_searches.append({
+            "page": unit["page"],
+            "sentences_searched": len(sentences),
+            "searches": sentence_results,
+        })
+    return {
+        "web_search_provider": "SearXNG",
+        "web_search_performed": total_queries > 0,
+        "search_queries_count": total_queries,
+        "max_sentences_per_page": MAX_SEARCH_SENTENCES_PER_PAGE,
+        "page_search_results": page_searches,
+    }
 
 def compare_against_corpus(units: list[dict[str, Any]], references: list[dict[str, str]], n: int = MIN_NGRAM_SIZE) -> dict[str, Any]:
     page_tokens = [tokenize(unit["text"]) for unit in units]
@@ -171,16 +245,18 @@ async def scan_document(
     if normalize_text(reference_text):
         refs.append({"title": reference_title.strip(), "url": reference_url.strip(), "text": reference_text})
     result = compare_against_corpus(units, refs)
+    web_results = await search_document_units(units)
     return JSONResponse({
         "report_title": "இனம் – தமிழ் கருத்து ஒற்றுமை ஆய்வறிக்கை",
         "document_name": Path(filename).name,
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "pages_or_units_analyzed": len(units),
         "analysis_scope": "பயனர் வழங்கிய ஒப்பீட்டு உரை மட்டும்" if refs else "உள்ளடக்கப் பகுப்பாய்வு மட்டும்; வெளிப்புற மூல ஒப்பீடு இல்லை",
-        "external_web_search_performed": False,
+        "external_web_search_performed": web_results["web_search_performed"],
         "similarity_score_available": bool(refs),
         "notice": "இந்த மதிப்பு தேர்ந்தெடுக்கப்பட்ட ஒப்பீட்டு உரையுடன் உள்ள n-gram சாளர ஒற்றுமை மட்டுமே. இது இணையம் முழுவதற்குமான plagiarism percentage அல்ல; கருத்துத் திருட்டுக்கான தீர்ப்பும் அல்ல.",
         **result,
+        **web_results,
     })
 
 
