@@ -178,6 +178,62 @@ function renderReport(data) {
       matches.append(card);
     }
   }
+
+  document.getElementById("web-query-count").textContent = data.search_queries_count || 0;
+  document.getElementById("web-source-count").textContent = data.external_sources_compared || 0;
+  document.getElementById("web-match-count").textContent = data.external_match_count || 0;
+
+  const webMatches = document.getElementById("web-matches");
+  webMatches.replaceChildren();
+  if (!data.external_matches?.length) {
+    const emptyWeb = document.createElement("p");
+    emptyWeb.textContent = data.external_sources_compared
+      ? "ஒப்பிடப்பட்ட இணைய ஆதாரங்களில் குறைந்தது 4 தொடர்ச்சியான சொற்கள் கொண்ட துல்லியப் பொருத்தம் கிடைக்கவில்லை."
+      : "ஒப்பிடுவதற்கான வாசிக்கக்கூடிய இணைய ஆதார உரை கிடைக்கவில்லை. தேடல் முடிவுகள் கீழே காட்டப்பட்டுள்ளன.";
+    webMatches.append(emptyWeb);
+  } else {
+    for (const item of data.external_matches) {
+      const card = document.createElement("article");
+      card.className = "match-card";
+      const title = document.createElement("strong");
+      title.textContent = item.source_title + " · ஆவணப் பக்கம் " + item.page;
+      const phrase = document.createElement("p");
+      phrase.textContent = "பொருந்திய தொடர்: “" + item.matched_phrase + "”";
+      const method = document.createElement("p");
+      method.textContent = item.source_content_method === "page"
+        ? "மூல இணையப் பக்க உரையிலிருந்து சரிபார்க்கப்பட்டது."
+        : "தேடல் முடிவின் சுருக்க உரையிலிருந்து மட்டும் சரிபார்க்கப்பட்டது.";
+      card.append(title, phrase, method);
+      if (item.source_url) {
+        const link = document.createElement("a");
+        link.href = item.source_url;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.textContent = item.source_url;
+        card.append(link);
+      }
+      webMatches.append(card);
+    }
+  }
+
+  const webSources = document.getElementById("web-sources");
+  webSources.replaceChildren();
+  for (const source of data.external_sources || []) {
+    const card = document.createElement("article");
+    card.className = "match-card";
+    const title = document.createElement("strong");
+    title.textContent = source.title;
+    const method = document.createElement("p");
+    method.textContent = source.content_method === "page" ? "முழுப் பக்க உரை பெறப்பட்டது" : "தேடல் சுருக்கம் மட்டும்";
+    const link = document.createElement("a");
+    link.href = source.url;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    link.textContent = source.url;
+    card.append(title, method, link);
+    webSources.append(card);
+  }
+  document.getElementById("web-notice").textContent = data.external_comparison_notice || "இணைய மூல ஒப்பீட்டுத் தகவல் இல்லை.";
 }
 
 document.getElementById("download-json").addEventListener("click", () => {
