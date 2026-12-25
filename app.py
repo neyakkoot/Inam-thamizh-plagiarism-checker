@@ -202,7 +202,7 @@ def build_search_query(sentence: str) -> tuple[str, str]:
     phrase_words = words[:12]
     phrase = " ".join(phrase_words)
     query = f'"{phrase}"' if phrase else normalize_text(sentence)[:180]
-    is_tamil = bool(re.search(r"[\\u0B80-\\u0BFF]", sentence))
+    is_tamil = bool(re.search(r"[\u0B80-\u0BFF]", sentence))
     language = "ta" if is_tamil else "all"
     return query, language
 
