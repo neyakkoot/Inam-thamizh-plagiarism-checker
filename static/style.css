@@ -76,3 +76,8 @@ h1{margin:20px 0 14px;font-size:clamp(30px,5vw,48px);line-height:1.5;font-weight
   .web-report-section .caution{break-inside:avoid}
   .metric-card,.stats div,.match-card{break-inside:avoid}
 }
+
+.verification-status{padding:14px;border:1px solid var(--line);border-left:4px solid var(--gold);border-radius:7px;background:#faf5e9;color:var(--ink);font-size:12px;line-height:1.8;font-weight:600}
+.verification-status.found{border-left-color:var(--green);background:#f0f5ee}
+.verification-status.inconclusive{border-left-color:#b58b43;background:#faf5e9}
+@media print{.verification-status{break-inside:avoid;font-size:9pt}}
