@@ -25,3 +25,22 @@ h1{margin:20px 0 14px;font-size:clamp(30px,5vw,48px);line-height:1.5;font-weight
 .auth-panel .secondary-button{margin-top:0}
 .text-button{display:block;margin:12px auto 0;border:0;background:transparent;color:var(--green);font:inherit;font-size:12px;cursor:pointer}
 @media(max-width:600px){.auth-actions{grid-template-columns:1fr}}
+
+
+.report-downloads{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+.report-downloads .primary-button,.report-downloads .secondary-button{margin:0}
+@media(max-width:600px){.report-downloads{grid-template-columns:1fr}}
+@media print{
+  @page{size:A4;margin:14mm}
+  body{background:#fff!important;color:#111!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .topbar,.hero,.workspace,footer,#status,.report-downloads{display:none!important}
+  .shell{width:100%!important;max-width:none!important;margin:0!important}
+  #report{display:block!important;margin:0!important;padding:0!important;border:0!important;box-shadow:none!important;background:#fff!important}
+  #report .section-heading{margin-bottom:18px}
+  #report h2{font-size:20pt}
+  #report h3{break-after:avoid}
+  .metric-card,.stats div,.page-row,.match-card,.caution{break-inside:avoid}
+  .metric-card,.stats div,.page-row,.match-card{background:#fff!important}
+  .match-card a{color:#222!important;text-decoration:none;overflow-wrap:anywhere}
+  .caution{background:#fff!important}
+}
