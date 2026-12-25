@@ -28,7 +28,7 @@ SEARXNG_BASE_URL = os.getenv("SEARXNG_BASE_URL", "http://localhost:8080").rstrip
 SUPABASE_URL = os.getenv("SUPABASE_URL", "").rstrip("/")
 SUPABASE_PUBLISHABLE_KEY = os.getenv("SUPABASE_PUBLISHABLE_KEY", "")
 MAX_SEARCH_SENTENCES_PER_PAGE = 5
-MAX_SEARCH_QUERIES_PER_DOCUMENT = 12
+MAX_SEARCH_QUERIES_PER_DOCUMENT = 6
 MAX_SEARCH_RESULTS_PER_SENTENCE = 5
 MAX_SOURCE_PAGES_TO_FETCH = 8
 ALLOWED = {".pdf", ".docx", ".txt"}
@@ -199,12 +199,13 @@ async def search_searxng(query: str) -> list[dict[str, str]]:
     """Search the configured SearXNG instance and return a small safe result set."""
     endpoint = f"{SEARXNG_BASE_URL}/search"
     try:
-        async with httpx.AsyncClient(timeout=httpx.Timeout(15.0), follow_redirects=False) as client:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(40.0), follow_redirects=False) as client:
             response = await client.get(endpoint, params={"q": query, "format": "json", "language": "all"})
             response.raise_for_status()
             payload = response.json()
-    except (httpx.HTTPError, ValueError) as exc:
-        raise HTTPException(502, f"SearXNG தேடல் சேவையை அணுக முடியவில்லை: {type(exc).__name__}") from exc
+    except (httpx.HTTPError, ValueError):
+        # A slow public search engine should not fail the entire document scan.
+        return []
 
     results = []
     for item in payload.get("results", [])[:MAX_SEARCH_RESULTS_PER_SENTENCE]:
@@ -221,33 +222,45 @@ async def search_searxng(query: str) -> list[dict[str, str]]:
 
 
 async def search_document_units(units: list[dict[str, Any]]) -> dict[str, Any]:
-    """Search selected sentences and retain the returned public source URLs."""
-    page_searches = []
-    total_queries = 0
+    """Search a small set of selected sentences concurrently with bounded concurrency."""
+    selected = []
     for unit in units:
-        remaining = MAX_SEARCH_QUERIES_PER_DOCUMENT - total_queries
-        sentences = select_search_sentences(unit["text"])[:max(0, remaining)]
-        sentence_results = []
-        for sentence in sentences:
-            results = await search_searxng(sentence)
-            total_queries += 1
-            sentence_results.append({"query": sentence, "results": results})
+        for sentence in select_search_sentences(unit["text"]):
+            if len(selected) >= MAX_SEARCH_QUERIES_PER_DOCUMENT:
+                break
+            selected.append((unit["page"], sentence))
+        if len(selected) >= MAX_SEARCH_QUERIES_PER_DOCUMENT:
+            break
+
+    semaphore = asyncio.Semaphore(3)
+
+    async def run_search(page_number: int, sentence: str) -> tuple[int, str, list[dict[str, str]]]:
+        async with semaphore:
+            return page_number, sentence, await search_searxng(sentence)
+
+    outcomes = await asyncio.gather(
+        *(run_search(page_number, sentence) for page_number, sentence in selected)
+    )
+    page_searches = []
+    for unit in units:
+        searches = [
+            {"query": sentence, "results": results}
+            for page_number, sentence, results in outcomes
+            if page_number == unit["page"]
+        ]
         page_searches.append({
             "page": unit["page"],
-            "sentences_searched": len(sentences),
-            "searches": sentence_results,
+            "sentences_searched": len(searches),
+            "searches": searches,
         })
-        if total_queries >= MAX_SEARCH_QUERIES_PER_DOCUMENT:
-            # Keep page-level output for remaining pages, but do not exceed the request budget.
-            continue
+
     return {
         "web_search_provider": "SearXNG",
-        "web_search_performed": total_queries > 0,
-        "search_queries_count": total_queries,
+        "web_search_performed": bool(selected),
+        "search_queries_count": len(selected),
         "max_sentences_per_page": MAX_SEARCH_SENTENCES_PER_PAGE,
         "page_search_results": page_searches,
     }
-
 
 async def compare_with_web_sources(units: list[dict[str, Any]], web_search: dict[str, Any]) -> dict[str, Any]:
     """Fetch a bounded set of search-result pages and compare their text with the upload."""
