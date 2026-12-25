@@ -6,7 +6,7 @@
 <title>இனம் | தமிழ் கருத்து ஒற்றுமைச் சரிபார்ப்பு</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Tamil:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="static/style.css?v=5">
+<link rel="stylesheet" href="static/style.css?v=6">
 </head>
 <body>
 <header class="topbar"><a class="brand" href="/"><span class="brand-mark">இ</span><span><strong>இனம்</strong><small>தமிழ் ஆய்வுத் துணைக்கருவி</small></span></a><span class="top-note">தமிழ் • ஆய்வு • ஆதாரம்</span></header>
@@ -34,7 +34,7 @@
 <label>மூல இணைய முகவரி<input name="reference_url" type="url" placeholder="https://..."></label>
 <label>ஒப்பீட்டு உரை<textarea name="reference_text" rows="6" placeholder="ஒப்பிட வேண்டிய தமிழ் உரையை இங்கே ஒட்டவும்..."></textarea></label></details>
 <button class="primary-button" type="submit">✦ ஆய்வைத் தொடங்குக</button></form><div id="status" class="status" role="status" aria-live="polite"></div></section>
-<section id="report" class="report hidden"><div class="section-heading"><div><span class="section-kicker">ஆய்வு முடிவு</span><h2>ஒற்றுமை அறிக்கை</h2></div><span class="step">02 / 03</span></div>
+<section id="report" class="report hidden"><div class="print-report-header"><div class="print-brand">இனம் <span>தமிழ் ஆய்வறிக்கை</span></div><h1>கருத்து ஒற்றுமை &amp; மூல ஆதாரச் சரிபார்ப்பு</h1><p>ஆவணம்: <strong id="print-document-name"></strong></p><p>அறிக்கை உருவாக்கப்பட்ட நாள்: <strong id="print-generated-at"></strong></p><div class="print-header-rule"></div></div><div class="section-heading"><div><span class="section-kicker">ஆய்வு முடிவு</span><h2>ஒற்றுமை அறிக்கை</h2></div><span class="step">02 / 03</span></div>
 <div class="metric-card"><div><span>வழங்கப்பட்ட மூலத்துடன் உள்ள துல்லியத் தொடர் ஒற்றுமை</span><strong id="score">0%</strong></div><div class="meter"><span id="meter-fill"></span></div><p id="scope"></p></div>
 <div class="stats"><div><small>ஆய்வு செய்யப்பட்ட அலகுகள்</small><strong id="page-count">0</strong></div><div><small>சொற்கள்</small><strong id="token-count">0</strong></div><div><small>கண்டறிந்த தொடர்கள்</small><strong id="match-count">0</strong></div></div>
 <h3 class="subheading">பக்கவாரியான விவரம்</h3><div id="page-results" class="page-results"></div>
@@ -42,6 +42,6 @@
 <h3 class="subheading">இணைய மூல ஆதார ஒப்பீடு</h3>
 <div class="stats"><div><small>தேடல் வினாக்கள்</small><strong id="web-query-count">0</strong></div><div><small>ஒப்பிடப்பட்ட இணைய ஆதாரங்கள்</small><strong id="web-source-count">0</strong></div><div><small>பொருந்திய இணையத் தொடர்கள்</small><strong id="web-match-count">0</strong></div></div>
 <div id="web-matches" class="matches"></div><div id="web-sources" class="matches"></div>
-<p class="caution" id="web-notice"></p><p class="caution" id="notice"></p><div class="report-downloads"><button class="secondary-button" id="download-json" type="button">JSON அறிக்கையைப் பதிவிறக்குக</button><button class="primary-button" id="download-pdf" type="button">PDF அறிக்கையைப் பதிவிறக்குக</button></div></section>
+<p class="caution" id="web-notice"></p><p class="caution" id="notice"></p></div><div class="report-downloads"><button class="secondary-button" id="download-json" type="button">JSON அறிக்கையைப் பதிவிறக்குக</button><button class="primary-button" id="download-pdf" type="button">PDF அறிக்கையைப் பதிவிறக்குக</button></div></section>
 </main><footer><span>இனம்</span> • தமிழ் அறிவுப் பண்பாட்டிற்கான திறந்த மூல முயற்சி</footer>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="static/api-config.js?v=3"></script><script src="static/script.js?v=5"></script></body></html>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="static/api-config.js?v=3"></script><script src="static/script.js?v=6"></script></body></html>
