@@ -246,3 +246,9 @@ document.getElementById("download-json").addEventListener("click", () => {
   anchor.click();
   URL.revokeObjectURL(url);
 });
+
+
+document.getElementById("download-pdf").addEventListener("click", () => {
+  if (!latestReport) return;
+  window.print();
+});
