@@ -131,6 +131,9 @@ form.addEventListener("submit", async (event) => {
 });
 
 function renderReport(data) {
+  document.getElementById("print-document-name").textContent = data.document_name || "பெயரிடப்படாத ஆவணம்";
+  const generatedAt = data.generated_at ? new Date(data.generated_at) : new Date();
+  document.getElementById("print-generated-at").textContent = generatedAt.toLocaleString("ta-IN", { dateStyle: "long", timeStyle: "short" });
   const score = Number(data.exact_ngram_window_similarity_percent || 0);
   const hasComparison = Boolean(data.similarity_score_available);
   document.getElementById("score").textContent = hasComparison ? score.toFixed(2) + "%" : "கணக்கிடப்படவில்லை";
