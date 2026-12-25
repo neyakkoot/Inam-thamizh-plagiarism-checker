@@ -196,12 +196,23 @@ async def fetch_source_page(url: str) -> str:
         return ""
 
 
-async def search_searxng(query: str) -> list[dict[str, str]]:
+def build_search_query(sentence: str) -> tuple[str, str]:
+    """Build a focused phrase query and prefer Tamil-language indexing for Tamil text."""
+    words = tokenize(sentence)
+    phrase_words = words[:12]
+    phrase = " ".join(phrase_words)
+    query = f'"{phrase}"' if phrase else normalize_text(sentence)[:180]
+    is_tamil = bool(re.search(r"[\\u0B80-\\u0BFF]", sentence))
+    language = "ta" if is_tamil else "all"
+    return query, language
+
+
+async def search_searxng(query: str, language: str = "all") -> list[dict[str, str]]:
     """Search the configured SearXNG instance and return a small safe result set."""
     endpoint = f"{SEARXNG_BASE_URL}/search"
     try:
         async with httpx.AsyncClient(timeout=httpx.Timeout(40.0), follow_redirects=False) as client:
-            response = await client.get(endpoint, params={"q": query, "format": "json", "language": "all"})
+            response = await client.get(endpoint, params={"q": query, "format": "json", "language": language})
             response.raise_for_status()
             payload = response.json()
     except (httpx.HTTPError, ValueError):
@@ -235,9 +246,10 @@ async def search_document_units(units: list[dict[str, Any]]) -> dict[str, Any]:
 
     semaphore = asyncio.Semaphore(3)
 
-    async def run_search(page_number: int, sentence: str) -> tuple[int, str, list[dict[str, str]]]:
+    async def run_search(page_number: int, sentence: str) -> tuple[int, str, str, list[dict[str, str]]]:
         async with semaphore:
-            return page_number, sentence, await search_searxng(sentence)
+            query, language = build_search_query(sentence)
+            return page_number, sentence, query, await search_searxng(query, language)
 
     outcomes = await asyncio.gather(
         *(run_search(page_number, sentence) for page_number, sentence in selected)
@@ -245,8 +257,8 @@ async def search_document_units(units: list[dict[str, Any]]) -> dict[str, Any]:
     page_searches = []
     for unit in units:
         searches = [
-            {"query": sentence, "results": results}
-            for page_number, sentence, results in outcomes
+            {"query": query, "original_sentence": sentence, "results": results}
+            for page_number, sentence, query, results in outcomes
             if page_number == unit["page"]
         ]
         page_searches.append({
