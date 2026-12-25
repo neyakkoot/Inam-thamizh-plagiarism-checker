@@ -44,3 +44,35 @@ h1{margin:20px 0 14px;font-size:clamp(30px,5vw,48px);line-height:1.5;font-weight
   .match-card a{color:#222!important;text-decoration:none;overflow-wrap:anywhere}
   .caution{background:#fff!important}
 }
+
+
+.print-report-header{display:none}
+@media print{
+  @page{size:A4;margin:13mm 14mm}
+  body{font-size:10pt!important;line-height:1.55!important}
+  #report{font-family:"Noto Sans Tamil",sans-serif!important}
+  .print-report-header{display:block!important;margin:0 0 18px;padding:0 0 12px;border-bottom:2px solid #783b32}
+  .print-brand{font-size:18pt;font-weight:800;color:#783b32}
+  .print-brand span{margin-left:8px;font-size:9pt;font-weight:500;color:#777064}
+  .print-report-header h1{margin:8px 0;font-size:16pt;line-height:1.5}
+  .print-report-header p{display:inline-block;margin:3px 18px 3px 0;font-size:9pt;color:#555}
+  .print-header-rule{height:3px;margin-top:8px;background:#b58b43}
+  #report .section-heading{margin-bottom:12px}
+  #report h2{font-size:17pt}
+  #report h3{font-size:12pt;margin:16px 0 8px;break-after:avoid}
+  .metric-card{padding:13px!important}
+  .metric-card strong{font-size:22pt!important}
+  .stats{gap:8px!important;margin:10px 0 15px!important}
+  .stats div{padding:9px!important}
+  .stats small{font-size:8pt!important}
+  .stats strong{font-size:15pt!important}
+  .page-row,.match-card{padding:8px!important;margin:5px 0!important;font-size:9pt!important}
+  .page-row{break-inside:avoid}
+  .match-card p,.match-card a{font-size:8.5pt!important}
+  .caution{padding:9px!important;font-size:8pt!important;line-height:1.5!important}
+  .web-report-section{break-before:page;page-break-before:always}
+  .web-report-section .subheading{margin-top:0!important}
+  .web-report-section .stats{margin-top:12px!important}
+  .web-report-section .caution{break-inside:avoid}
+  .metric-card,.stats div,.match-card{break-inside:avoid}
+}
