@@ -182,6 +182,17 @@ function renderReport(data) {
     }
   }
 
+  const verificationStatus = document.getElementById("external-status");
+  if (data.external_verification_status === "matches_found") {
+    verificationStatus.textContent = "பொருந்திய இணைய ஆதாரத் தொடர்கள் கண்டறியப்பட்டுள்ளன. கீழே உள்ள ஆதாரங்களைச் சரிபார்க்கவும்.";
+    verificationStatus.className = "verification-status found";
+  } else if (data.external_verification_status === "no_exact_match_in_checked_sources") {
+    verificationStatus.textContent = "சரிபார்க்கப்பட்ட இணைய ஆதாரங்களில் துல்லியப் பொருத்தம் கிடைக்கவில்லை. இதனால் ஆவணம் சொந்தமாக எழுதப்பட்டது என்று முடிவு செய்ய முடியாது.";
+    verificationStatus.className = "verification-status inconclusive";
+  } else {
+    verificationStatus.textContent = "சரிபார்க்கப் பயன்படும் இணைய ஆதாரங்கள் கிடைக்கவில்லை. இந்த ஆய்வு முடிவு தீர்மானிக்கப்படாதது."; 
+    verificationStatus.className = "verification-status inconclusive";
+  }
   document.getElementById("web-query-count").textContent = data.search_queries_count || 0;
   document.getElementById("web-source-count").textContent = data.external_sources_compared || 0;
   document.getElementById("web-match-count").textContent = data.external_match_count || 0;
