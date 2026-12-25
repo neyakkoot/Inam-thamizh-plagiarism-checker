@@ -200,7 +200,7 @@ async def search_searxng(query: str) -> list[dict[str, str]]:
     endpoint = f"{SEARXNG_BASE_URL}/search"
     try:
         async with httpx.AsyncClient(timeout=httpx.Timeout(15.0), follow_redirects=False) as client:
-            response = await client.get(endpoint, params={"q": query, "format": "json", "language": "ta"})
+            response = await client.get(endpoint, params={"q": query, "format": "json", "language": "all"})
             response.raise_for_status()
             payload = response.json()
     except (httpx.HTTPError, ValueError) as exc:
