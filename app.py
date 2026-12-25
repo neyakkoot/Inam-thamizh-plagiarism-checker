@@ -28,7 +28,7 @@ SEARXNG_BASE_URL = os.getenv("SEARXNG_BASE_URL", "http://localhost:8080").rstrip
 SUPABASE_URL = os.getenv("SUPABASE_URL", "").rstrip("/")
 SUPABASE_PUBLISHABLE_KEY = os.getenv("SUPABASE_PUBLISHABLE_KEY", "")
 MAX_SEARCH_SENTENCES_PER_PAGE = 5
-MAX_SEARCH_QUERIES_PER_DOCUMENT = 6
+MAX_SEARCH_QUERIES_PER_DOCUMENT = 10
 MAX_SEARCH_RESULTS_PER_SENTENCE = 5
 MAX_SOURCE_PAGES_TO_FETCH = 8
 ALLOWED = {".pdf", ".docx", ".txt"}
@@ -322,10 +322,16 @@ async def compare_with_web_sources(units: list[dict[str, Any]], web_search: dict
             }
             for item in references
         ],
+        "external_verification_status": (
+            "no_sources" if not references else
+            "matches_found" if evidence else
+            "no_exact_match_in_checked_sources"
+        ),
         "external_comparison_notice": (
-            "இணையத் தேடல் முடிவுகளில் கிடைத்த பக்க உரை அல்லது தேடல் சுருக்கங்களுடன் "
-            "குறைந்தது 4 தொடர்ச்சியான சொற்கள் பொருந்தியதன் அடிப்படையிலான சுட்டீடு. "
-            "இது முழு இணையத்திற்கான plagiarism சதவீதமோ இறுதித் தீர்ப்போ அல்ல."
+            "முக்கியம்: இணைய ஆதாரங்கள் கிடைக்காதது அல்லது சரிபார்க்கப்பட்ட ஆதாரங்களில் துல்லியப் பொருத்தம் கிடைக்காதது "
+            "இந்த ஆவணம் சொந்தமாக எழுதப்பட்டது என்பதை நிரூபிக்காது. இணையத்தில் உள்ளடக்கம் குறியிடப்படாமை, "
+            "தேடுபொறி வரம்புகள், அணுகல் மறுப்பு, மொழி வேறுபாடு அல்லது உரை மாற்றம் காரணமாகப் பொருத்தம் தவறலாம். "
+            "இந்த அறிக்கை சரிபார்க்கப்பட்ட ஆதாரங்களுக்கான சுட்டீடு மட்டுமே; இறுதி plagiarism தீர்ப்பு அல்ல."
         ),
     }
 
