@@ -6,7 +6,7 @@
 <title>இனம் | தமிழ் கருத்து ஒற்றுமைச் சரிபார்ப்பு</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Tamil:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="static/style.css?v=4">
+<link rel="stylesheet" href="static/style.css?v=5">
 </head>
 <body>
 <header class="topbar"><a class="brand" href="/"><span class="brand-mark">இ</span><span><strong>இனம்</strong><small>தமிழ் ஆய்வுத் துணைக்கருவி</small></span></a><span class="top-note">தமிழ் • ஆய்வு • ஆதாரம்</span></header>
@@ -29,7 +29,7 @@
 <form id="scan-form">
 <div class="upload-zone"><span class="upload-icon">↑</span><strong>உங்கள் ஆவணத்தைத் தேர்ந்தெடுக்கவும்</strong><span>PDF, DOCX அல்லது TXT • அதிகபட்சம் 50 MB</span><input id="file" name="file" type="file" accept=".pdf,.docx,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain" required><span class="file-name" id="file-name" aria-live="polite">கோப்பு எதுவும் தேர்ந்தெடுக்கப்படவில்லை</span></div>
 <details class="reference-box"><summary>ஒப்பிடுவதற்கான மூல உரையைச் சேர்க்கவும் <small>(விருப்பத்தேர்வு)</small></summary>
-<p>இப்போதைய பதிப்பு நீங்கள் வழங்கும் ஒப்பீட்டு உரையுடன் மட்டுமே பொருத்தத்தைச் சரிபார்க்கும். இது தானியங்கி இணையத் தேடல் அல்ல.</p>
+<p>இந்த மூல உரை விருப்பத்தேர்வு. இதனுடன் கூடுதலாக, ஆவணத்தின் தேர்ந்தெடுக்கப்பட்ட பகுதிகள் இணையத் தேடலுடனும் ஒப்பிடப்படும்.</p>
 <label>மூலத்தின் தலைப்பு<input name="reference_title" placeholder="நூல் / கட்டுரை / இணையதளப் பெயர்"></label>
 <label>மூல இணைய முகவரி<input name="reference_url" type="url" placeholder="https://..."></label>
 <label>ஒப்பீட்டு உரை<textarea name="reference_text" rows="6" placeholder="ஒப்பிட வேண்டிய தமிழ் உரையை இங்கே ஒட்டவும்..."></textarea></label></details>
@@ -42,6 +42,6 @@
 <h3 class="subheading">இணைய மூல ஆதார ஒப்பீடு</h3>
 <div class="stats"><div><small>தேடல் வினாக்கள்</small><strong id="web-query-count">0</strong></div><div><small>ஒப்பிடப்பட்ட இணைய ஆதாரங்கள்</small><strong id="web-source-count">0</strong></div><div><small>பொருந்திய இணையத் தொடர்கள்</small><strong id="web-match-count">0</strong></div></div>
 <div id="web-matches" class="matches"></div><div id="web-sources" class="matches"></div>
-<p class="caution" id="web-notice"></p><p class="caution" id="notice"></p><button class="secondary-button" id="download-json" type="button">JSON அறிக்கையைப் பதிவிறக்குக</button></section>
+<p class="caution" id="web-notice"></p><p class="caution" id="notice"></p><div class="report-downloads"><button class="secondary-button" id="download-json" type="button">JSON அறிக்கையைப் பதிவிறக்குக</button><button class="primary-button" id="download-pdf" type="button">PDF அறிக்கையைப் பதிவிறக்குக</button></div></section>
 </main><footer><span>இனம்</span> • தமிழ் அறிவுப் பண்பாட்டிற்கான திறந்த மூல முயற்சி</footer>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="static/api-config.js?v=3"></script><script src="static/script.js?v=4"></script></body></html>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="static/api-config.js?v=3"></script><script src="static/script.js?v=5"></script></body></html>
