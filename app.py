@@ -77,7 +77,7 @@ async def require_authenticated_user(authorization: str | None = Header(default=
 
 def normalize_text(text: str) -> str:
     text = unicodedata.normalize("NFC", text or "")
-    text = text.replace("\u200c", "").replace("\u200d", "")
+    text = text.replace("\u200c", "").replace("\u200d", "").replace("\u200b", " ").replace("\ufeff", " ").replace("\u00ad", "")
     return re.sub(r"\s+", " ", text.replace("\t", " ")).strip()
 
 
@@ -126,8 +126,32 @@ def ngrams(tokens: list[str], size: int) -> Counter:
 
 
 
+BOILERPLATE_TERMS = {
+    "பக்கம்", "உரையாடல்", "படிக்கவும்", "மூலத்தைத்", "தொகு", "வரலாறு",
+    "கவனிப்புநீக்கு", "உசாத்துணைகள்", "நீக்கப்", "பரிந்துரை",
+    "திருத்தம்", "வழிசெலுத்தல்", "உள்ளடக்கத்திற்குச்",
+}
+
+
+def is_boilerplate_sentence(sentence: str) -> bool:
+    words = set(tokenize(sentence))
+    if not words:
+        return True
+    # Reject navigation / maintenance notices without excluding ordinary
+    # sentences merely because they contain one common word.
+    boilerplate_hits = len(words & BOILERPLATE_TERMS)
+    if boilerplate_hits >= 2:
+        return True
+    lower = sentence.casefold()
+    fixed_phrases = (
+        "பக்க வரலாறு", "மூலத்தைத் தொகு", "உரையாடல் பக்கம்",
+        "இந்தக் கட்டுரையில் மேற்கோள்கள்", "இதனை நீக்கப் பரிந்துரை",
+    )
+    return any(phrase in lower for phrase in fixed_phrases)
+
+
 def select_search_sentences(text: str, limit: int = MAX_SEARCH_SENTENCES_PER_PAGE) -> list[str]:
-    """Choose up to five substantial sentences from one page/unit."""
+    """Choose substantive, non-duplicate sentences while rejecting page chrome."""
     cleaned = normalize_text(text)
     parts = re.split(r"(?<=[.!?।])\s+|(?<=…)\s+", cleaned)
     candidates = []
@@ -136,15 +160,18 @@ def select_search_sentences(text: str, limit: int = MAX_SEARCH_SENTENCES_PER_PAG
         sentence = part.strip(" \\t-–—")
         tokens = tokenize(sentence)
         key = sentence.casefold()
-        if len(tokens) < 7 or key in seen:
+        tamil_words = sum(1 for word in tokens if re.search(r"[\u0B80-\u0BFF]", word))
+        if len(tokens) < 7 or key in seen or is_boilerplate_sentence(sentence):
+            continue
+        # Prefer actual Tamil content over mixed page furniture and short labels.
+        if tamil_words < 5:
             continue
         seen.add(key)
-        candidates.append((len(tokens), sentence))
-    # Prefer informative sentences, then restore their original order.
+        score = min(len(tokens), 35) + min(tamil_words, 20) * 2
+        candidates.append((score, sentence))
     chosen = sorted(candidates, key=lambda item: item[0], reverse=True)[:limit]
     chosen_texts = {sentence for _, sentence in chosen}
     return [sentence for _, sentence in candidates if sentence in chosen_texts]
-
 
 async def fetch_source_page(url: str) -> str:
     """Safely fetch readable text from a public HTML webpage."""
@@ -233,23 +260,47 @@ async def search_searxng(query: str, language: str = "all") -> list[dict[str, st
     return results
 
 
+def result_is_relevant(query: str, title: str, snippet: str) -> bool:
+    query_tokens = set(tokenize(query))
+    result_tokens = set(tokenize(f"{title} {snippet}"))
+    if not query_tokens:
+        return False
+    overlap = len(query_tokens & result_tokens)
+    # At least two shared terms avoids unrelated search-engine noise.
+    return overlap >= 2 and overlap / min(len(query_tokens), 8) >= 0.20
+
+
 async def search_document_units(units: list[dict[str, Any]]) -> dict[str, Any]:
-    """Search a small set of selected sentences concurrently with bounded concurrency."""
-    selected = []
+    """Distribute a small search budget across pages instead of exhausting it early."""
+    candidates_by_page = []
     for unit in units:
-        for sentence in select_search_sentences(unit["text"]):
-            if len(selected) >= MAX_SEARCH_QUERIES_PER_DOCUMENT:
-                break
-            selected.append((unit["page"], sentence))
-        if len(selected) >= MAX_SEARCH_QUERIES_PER_DOCUMENT:
+        candidates = select_search_sentences(unit["text"], limit=2)
+        candidates_by_page.append((unit["page"], candidates))
+
+    selected: list[tuple[int, str]] = []
+    # Round-robin selection gives later pages a chance even under a strict cap.
+    depth = 0
+    while len(selected) < MAX_SEARCH_QUERIES_PER_DOCUMENT:
+        added = False
+        for page_number, sentences in candidates_by_page:
+            if depth < len(sentences) and len(selected) < MAX_SEARCH_QUERIES_PER_DOCUMENT:
+                selected.append((page_number, sentences[depth]))
+                added = True
+        if not added:
             break
+        depth += 1
 
     semaphore = asyncio.Semaphore(3)
 
     async def run_search(page_number: int, sentence: str) -> tuple[int, str, str, list[dict[str, str]]]:
         async with semaphore:
             query, language = build_search_query(sentence)
-            return page_number, sentence, query, await search_searxng(query, language)
+            raw_results = await search_searxng(query, language)
+            relevant = [
+                item for item in raw_results
+                if result_is_relevant(query, item.get("title", ""), item.get("snippet", ""))
+            ]
+            return page_number, sentence, query, relevant
 
     outcomes = await asyncio.gather(
         *(run_search(page_number, sentence) for page_number, sentence in selected)
@@ -271,7 +322,7 @@ async def search_document_units(units: list[dict[str, Any]]) -> dict[str, Any]:
         "web_search_provider": "SearXNG",
         "web_search_performed": bool(selected),
         "search_queries_count": len(selected),
-        "max_sentences_per_page": MAX_SEARCH_SENTENCES_PER_PAGE,
+        "max_sentences_per_page": 2,
         "page_search_results": page_searches,
     }
 
